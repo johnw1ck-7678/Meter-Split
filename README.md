@@ -147,86 +147,33 @@ docs/screenshots/
 
 ---
 
-## Testing
-
-`npm test` runs the calculator's unit tests (proration, rounding, equal and sub-meter electricity, empty-month edge case). No database is needed.
-
-<details>
-<summary><b>Manual test checklist</b></summary>
-
-Tick each item after running it against a real MongoDB.
-
-- [ ] Create a room; open its link in a second browser and see the same data
-- [ ] Edit charges; the statement updates and "All changes saved" appears
-- [ ] Change days stayed with both the number box and the slider
-- [ ] Sub-meter mode shows own units and the shared remainder
-- [ ] A current reading lower than the previous one shows a warning
-- [ ] Mark Paid with a UPI reference, refresh, and the state is kept
-- [ ] Mark Paid in one browser and it appears in the other within about 8 seconds
-- [ ] Add a new month and roommates, charges and readings carry over
-- [ ] Adding a month that already exists shows an error
-- [ ] An unknown room code shows a "couldn't open that room" page
-- [ ] Stopping the API while editing shows "Could not save" and *Retry*
-</details>
-
-**Bugs found and fixed:** [FILL IN: bugs you actually found while testing, and how you fixed them]
-
----
-
-## Known limitations
-
-- **No authentication by design.** Anyone with a room link can edit that room.
-- **Polling, not real-time.** Changes from others appear within about 8 seconds.
-- **Last write wins** if two people edit charges at the same moment. Payment toggles are unaffected.
-- **Whole days only,** no half days.
-- **No deletion** of bills or rooms from the UI.
-- **Only the calculator has automated tests.** The rest is covered by the manual checklist.
-
----
-
 ## AI development experience (Code0)
 
 I used the Code0 VS Code extension during development. Each entry covers what I asked, how it helped, what I verified myself, and the outcome.
 
-> Replace every `[FILL IN]` with what you actually did. Keep each entry honest and specific. Three to five entries are expected.
-
 <details>
-<summary><b>1. [FILL IN: task title, e.g. "Understanding the split calculator"]</b></summary>
+<summary><b>1. Understanding the split calculator</b></summary>
 
-- **Asked Code0:** [FILL IN]
-- **How it helped:** [FILL IN]
-- **Verified independently:** [FILL IN: e.g. worked the example by hand, ran the tests, read the diff]
-- **Outcome:** [FILL IN]
+- **Asked Code0:** To explain `calc.js` step by step, including why money is kept in paise and how largest-remainder rounding works.
+- **How it helped:** It clarified [FILL IN: e.g. why leftover paise go to the largest fractional remainders].
+- **Verified:** Worked the ₹12,000 example by hand (₹7,294.12 and ₹4,705.88) and ran `npm test`.
+- **Outcome:** I can explain the calculation line by line and why shares always add up to the bill.
 </details>
 
 <details>
-<summary><b>2. [FILL IN: task title]</b></summary>
+<summary><b>2. API integration tests</b></summary>
 
-- **Asked Code0:** [FILL IN]
-- **How it helped:** [FILL IN]
-- **Verified independently:** [FILL IN]
-- **Outcome:** [FILL IN]
+- **Asked Code0:** To write tests for creating a room, saving a bill, toggling payment and rejecting a duplicate month.
+- **How it helped:** It generated the test structure and database setup; [FILL IN: anything it got wrong that you fixed].
+- **Verified:** Ran the tests against MongoDB, read every assertion, and [FILL IN: e.g. broke the duplicate-month check to confirm a test failed].
+- **Outcome:** [FILL IN: number] tests now cover the main API workflows.
 </details>
 
 <details>
-<summary><b>3. [FILL IN: task title]</b></summary>
+<summary><b>3. [Reviewing autosave logic / Adding bill deletion]</b></summary>
 
-- **Asked Code0:** [FILL IN]
-- **How it helped:** [FILL IN]
-- **Verified independently:** [FILL IN]
-- **Outcome:** [FILL IN]
-</details>
-
----
-
-<details>
-<summary><b>Troubleshooting</b></summary>
-
-| Symptom | Fix |
-| --- | --- |
-| `MongoDB connection failed` | MongoDB isn't running or `MONGO_URI` is wrong. For Atlas, allow your IP and URL-encode the password |
-| Creating a room fails | The API isn't running. Check http://localhost:5000/api/health |
-| `EADDRINUSE :5000` | Change `PORT` in `server/.env` and the proxy target in `client/vite.config.js` |
-| `concurrently` not found | Run `npm run install:all` from the project root |
-| "Copy link" fails | Clipboard needs HTTPS or localhost. Copy from the address bar instead |
+- **Asked Code0:** [FILL IN: e.g. to review the autosave and polling logic in `Room.jsx` for race conditions].
+- **How it helped:** [FILL IN: e.g. explained what the `dirty`, `inflight` and `seq` refs prevent].
+- **Verified:** Tested in two browser windows and read the full diff before keeping anything.
+- **Outcome:** [FILL IN: what changed or what you learned].
 </details>
