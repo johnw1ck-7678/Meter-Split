@@ -1,279 +1,232 @@
 # MeterSplit
 
-**A login-free utility bill splitter for PGs and shared flats.**
+**Split a flat's monthly bills by who was actually there. No login, no JWT, just a shareable link.**
 
-Someone creates a *bill room*, enters the month's rent and utilities, and shares the link. Roommates open it, see exactly what they owe, and mark it paid. There are no accounts, no passwords and no JWTs. The room link is the only key.
+![Node](https://img.shields.io/badge/Node-18%2B-339933?logo=node.js&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 
-**Stack:** MongoDB · Express · React (Vite) · Node.js
+Someone creates a **bill room**, enters the month's rent and utilities, and shares the link (`/room/K7QM2X`). Roommates open it, see exactly what they owe, and mark it paid.
+
+**The problem:** in PGs and shared flats, people move in mid-month, some rooms have their own electricity sub-meter, and payments get chased over WhatsApp. MeterSplit calculates each person's exact share and tracks who has paid.
+
+![Demo](docs/screenshots/demo.gif)
 
 ---
 
-## Contents
+## Screenshots
 
-1. [Features](#features)
-2. [Prerequisites](#prerequisites)
-3. [Getting started](#getting-started)
-4. [Using the app](#using-the-app)
-5. [How the split is calculated](#how-the-split-is-calculated)
-6. [Data model](#data-model)
-7. [API reference](#api-reference)
-8. [Project structure](#project-structure)
-9. [Design decisions](#design-decisions)
-10. [Production build](#production-build)
-11. [Troubleshooting](#troubleshooting)
+<img width="1905" height="944" alt="Screenshot 2026-12-20 171518" src="https://github.com/user-attachments/assets/ef55d6bb-9c0c-45c2-82e3-d8941b0c9de7" />
+
+<img width="1919" height="944" alt="Screenshot 2026-12-20 171352" src="https://github.com/user-attachments/assets/ca0bf0cc-50d9-4ae9-83be-d8327af93d15" />
 
 ---
 
 ## Features
 
-- **No signup.** Create a room, get a 6-character code (e.g. `K7QM2X`) and a link such as `/room/K7QM2X`.
-- **Four charges:** rent, electricity, gas and Wi-Fi.
-- **Two electricity modes:** equal split, or per-person sub-meter readings.
-- **Automatic proration.** Enter days stayed per roommate; a mid-month move-in or move-out is handled for you.
-- **Exact amounts.** Money is calculated in paise, so the shares always add up to the bill with no rounding drift.
-- **Payment tracking.** Each roommate toggles their own share between `Pending` and `Paid`, with an optional UPI reference.
-- **Live room page.** Edits autosave, the split recalculates as you type, and other people's payment updates appear within seconds.
-- **Monthly history.** Add a new month and it carries over the roommates, charges and last meter readings.
-- **Group-chat summary.** One click copies a plain-text statement to paste into WhatsApp.
+- **Login-free rooms.** A random 6-character code and a shareable link are the only access.
+- **Rent, electricity, gas and Wi-Fi** in one bill per month.
+- **Days-stayed proration.** Mid-month move-ins and move-outs are handled automatically.
+- **Two electricity modes.** Equal split, or per-person sub-meter readings.
+- **Exact to the paisa.** Shares always add up to the bill.
+- **Payment tracking.** Each person toggles `Pending` / `Paid` with an optional UPI reference.
+- **Live room page.** Edits autosave, the split updates as you type, and others' payments appear within seconds.
+- **Monthly history.** A new month carries over roommates, charges and last meter readings.
+- **Group-chat summary.** One click copies a plain-text statement for WhatsApp.
 
 ---
 
-## Prerequisites
+## Tech stack and architecture
 
-| Requirement | Version | Check with |
-| --- | --- | --- |
-| Node.js | 18 or newer | `node -v` |
-| npm | comes with Node | `npm -v` |
-| MongoDB | any recent version, local or hosted | see below |
-
-### Getting a MongoDB
-
-Pick whichever is easiest for you.
-
-**Option A: MongoDB Atlas (no installation).**
-Create a free cluster at [mongodb.com/atlas](https://www.mongodb.com/atlas), add a database user, allow your IP under *Network Access*, and copy the connection string. It looks like `mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/metersplit`.
-
-**Option B: Docker.**
-```bash
-docker run -d --name metersplit-mongo -p 27017:27017 mongo:7
-```
-The default connection string (`mongodb://127.0.0.1:27017/metersplit`) then works without changes.
-
-**Option C: Local install.**
-Install MongoDB Community Edition, start the `mongod` service, and use the default connection string.
-
----
-
-## Getting started
-
-### 1. Install dependencies
-
-From the project root:
-
-```bash
-npm run install:all
-```
-
-This installs packages for the root (the dev runner), `server/` and `client/`.
-
-### 2. Configure the database connection
-
-```bash
-cp server/.env.example server/.env
-```
-
-On Windows PowerShell use `copy server\.env.example server\.env`.
-
-Open `server/.env` and set your values:
-
-```env
-PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/metersplit
-```
-
-Replace `MONGO_URI` with your Atlas string if you chose Option A.
-
-### 3. Start the app
-
-```bash
-npm run dev
-```
-
-This runs both processes together:
-
-| Process | URL |
+| Layer | Technology |
 | --- | --- |
-| API (Express) | http://localhost:5000 |
-| Web app (Vite) | http://localhost:5173 |
+| Database | MongoDB, Mongoose |
+| Backend | Node.js, Express |
+| Frontend | React 18, React Router, Vite, plain CSS |
+| Tests | Node built-in test runner |
 
-Open **http://localhost:5173** in your browser. The Vite dev server proxies `/api` calls to the API, so there is nothing else to configure.
-
-You should see `API listening on http://localhost:5000` in the terminal. If you see `MongoDB connection failed`, check `MONGO_URI` and that MongoDB is running.
-
-### 4. Run the tests (optional)
-
-```bash
-npm test
+```
+React (Vite)  ──/api (JSON)──►  Express API  ──Mongoose──►  MongoDB
+Home / Room pages               routes/rooms.js              billrooms
+autosave + polling              calc.js (the maths)          bills (roommates embedded)
 ```
 
-Runs the split calculator's unit tests. They need no database.
-
-### Running the two halves separately
-
-```bash
-npm run dev --prefix server    # API only
-npm run dev --prefix client    # web app only
-```
+The client sends raw inputs and renders what the server calculates, so the maths has a single source of truth in `server/src/calc.js`.
 
 ---
 
-## Using the app
+## Run it
 
-1. **Create a room.** On the home page enter a name (`Flat 402`), pick the month, and optionally list roommates separated by commas.
-2. **Enter the charges.** Fill in rent, gas, Wi-Fi and the electricity bill. The statement on the right updates as you type; the header shows "All changes saved" once it has synced.
-3. **Set days stayed.** Use the number box or slider for each roommate. Someone who moved in on the 12th of a 31-day month stayed 20 days.
-4. **Optional: sub-meter electricity.** Switch the electricity mode to *Sub-meter readings*, enter the main meter's units for the month, then each roommate's previous and current readings.
-5. **Share the link.** Press *Copy link* and send it to the flat. Anyone with the link sees the same room.
-6. **Collect payments.** Roommates set their own row to *Paid* and can add a UPI reference. The progress bar shows how much has been collected.
-7. **Next month.** Press *+ New month*. Roommates, charges and the last meter readings are carried over; adjust what changed.
+**Requirements:** Node 18+ and a MongoDB (a free [Atlas](https://www.mongodb.com/atlas) cluster, or `docker run -d -p 27017:27017 mongo:7`).
 
-The home page also remembers rooms you have opened on that device, and you can open any room by typing its code.
+```bash
+git clone <YOUR-REPO-URL>
+cd meter-split
+npm run install:all                      # root, server and client dependencies
+cp server/.env.example server/.env       # set MONGO_URI if not using local MongoDB
+npm run dev                              # API :5000, web app :5173
+```
+
+Open **http://localhost:5173**. Run the tests with `npm test`.
+
+<details>
+<summary><b>Production build</b></summary>
+
+```bash
+npm run build    # builds the React app into client/dist
+npm start        # Express serves the API and the built app on port 5000
+```
+</details>
 
 ---
 
-## How the split is calculated
+## How the split works
 
 | Charge | Rule |
 | --- | --- |
-| Rent, gas, Wi-Fi | Split by **days stayed**: `share = amount × your days ÷ total person-days` |
-| Electricity (equal split) | Same as above, by days stayed |
-| Electricity (sub-meter) | `rate = total bill ÷ main meter units`. Each person pays `own units × rate`. The remainder (hallway, shared appliances, rounding) is split by days stayed |
+| Rent, gas, Wi-Fi | `amount × your days ÷ total person-days` |
+| Electricity, equal | Same, by days stayed |
+| Electricity, sub-meter | `rate = total ÷ main meter units`. You pay `own units × rate`. The remainder (common areas) is split by days |
 
-### Worked example
+**Example:** December has 31 days, rent is ₹12,000. Aarav stayed 31 days, Meera 20 (51 person-days).
+Aarav pays **₹7,294.12**, Meera pays **₹4,705.88**, which is exactly ₹12,000.00.
 
-December has 31 days. Rent is ₹12,000. Aarav stayed 31 days and Meera stayed 20, so there are 51 person-days.
-
-- Aarav's rent: 12,000 × 31 ÷ 51 = **₹7,294.12**
-- Meera's rent: 12,000 × 20 ÷ 51 = **₹4,705.88**
-
-Together that is exactly ₹12,000.00.
-
-### Why person-days, not "days in the month"
-
-Dividing by person-days means the landlord is always paid in full, even if the flat was partly empty. The people who were there cover the gap in proportion to how long they stayed.
-
-### Exactness
-
-All arithmetic is in integer paise. Leftover paise are given out using the largest-remainder method, so shares always sum to the bill. The logic is in `server/src/calc.js` and is tested in `server/test/calc.test.js`.
-
-### Warnings
-
-The statement flags inconsistent input rather than guessing: a current reading lower than the previous one, sub-meter units that exceed the main meter, or a month where nobody has any days stayed.
+Splitting by person-days means the landlord is always paid in full even when the flat is partly empty. All arithmetic is in integer paise, and leftover paise are handed out by largest remainder.
 
 ---
 
-## Data model
+<details>
+<summary><b>API reference</b></summary>
 
-Three collections' worth of data, with roommates embedded inside bills.
-
-```
-BillRoom
-  roomCode   String, unique, 6 chars
-  name       String
-
-Bill                                   (one per room per month)
-  room       ref → BillRoom
-  month      "YYYY-MM"                 (unique together with room)
-  rent, gas, wifi
-  electricity { mode: equal|submeter, total, mainUnits }
-  roommates  [ Roommate ]              (embedded sub-documents)
-
-Roommate
-  name, daysStayed
-  meterPrev, meterCurr
-  status     Pending | Paid
-  upiRef     String (optional)
-  paidAt     Date
-```
-
----
-
-## API reference
-
-Base path: `/api`
+Base path `/api`. Errors return `{ "error": "message" }` with status 400, 404, 409 or 500.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/rooms` | Create a room and its first bill. Body: `name`, `month`, `roommates[]` |
-| `GET` | `/rooms/:code` | Room details and the list of its bills |
-| `POST` | `/rooms/:code/bills` | Add a month. Body: `month`. Carries over charges, roommates and readings |
+| `POST` | `/rooms` | Create a room and its first bill |
+| `GET` | `/rooms/:code` | Room details and list of bills |
+| `POST` | `/rooms/:code/bills` | Add a month (carries over data) |
 | `GET` | `/rooms/:code/bills/:id` | A bill plus its calculated split |
-| `PUT` | `/rooms/:code/bills/:id` | Save charges and the roommate list. Payment state is ignored here |
-| `PATCH` | `/rooms/:code/bills/:id/roommates/:rid/payment` | Body: `status` (`Pending`/`Paid`), optional `upiRef` |
+| `PUT` | `/rooms/:code/bills/:id` | Save charges and roommates (payment state ignored) |
+| `PATCH` | `/rooms/:code/bills/:id/roommates/:rid/payment` | Set `Pending` / `Paid` and optional `upiRef` |
 | `GET` | `/health` | Liveness check |
+</details>
 
-Errors come back as `{ "error": "message" }` with an appropriate status code (400, 404, 409, 500).
-
----
-
-## Project structure
+<details>
+<summary><b>Data model</b></summary>
 
 ```
-meter-split/
-├── package.json              root scripts (install:all, dev, test, build, start)
-├── server/
-│   ├── .env.example
-│   ├── src/
-│   │   ├── index.js          Express app and MongoDB connection
-│   │   ├── calc.js           the split calculator (pure functions)
-│   │   ├── models/
-│   │   │   ├── BillRoom.js
-│   │   │   └── Bill.js       includes the embedded roommate schema
-│   │   └── routes/rooms.js   all endpoints and input sanitising
-│   └── test/calc.test.js
-└── client/
-    ├── vite.config.js        dev proxy for /api
-    └── src/
-        ├── main.jsx, App.jsx
-        ├── api.js            fetch wrapper
-        ├── format.js         currency, month and clipboard helpers
-        ├── styles.css
-        ├── pages/            Home.jsx, Room.jsx
-        └── components/       Charges.jsx, Roster.jsx, Statement.jsx
+BillRoom   roomCode (unique, 6 chars), name
+Bill       room (ref), month "YYYY-MM" (unique per room), rent, gas, wifi,
+           electricity { mode: equal|submeter, total, mainUnits },
+           roommates [ { name, daysStayed, meterPrev, meterCurr,
+                         status: Pending|Paid, upiRef, paidAt } ]
 ```
+Roommates are embedded because they are always read and written together with their bill.
+</details>
 
----
+<details>
+<summary><b>Project structure</b></summary>
 
-## Design decisions
-
-- **The room code is the access control.** Codes are random, 6 characters, and avoid look-alike characters (no `0/O`, `1/I`). This is the deliberate trade-off of having no login: anyone with the link can edit that room, so share it only with your flatmates.
-- **Payment status has its own endpoint.** Saving the charges never touches Paid/Pending, so one person editing rent cannot overwrite another person's payment.
-- **The server owns the calculation.** The client sends raw inputs and displays what the server computes, so there is a single source of truth for the maths.
-- **Autosave with a debounce.** Changes are sent 600 ms after you stop typing. Responses that arrive out of order are discarded.
-- **Polling, not websockets.** The room page refreshes every 8 seconds, and pauses while you are editing, which keeps the stack minimal.
-- **Input is sanitised on the server.** Numbers are clamped, names are trimmed and length-limited, days are capped at the month's length, and room size is limited to 20 people.
-
----
-
-## Production build
-
-```bash
-npm run build      # builds the React app into client/dist
-npm start          # Express serves the API and the built app on PORT (default 5000)
 ```
+server/  src/index.js  src/calc.js  src/models/  src/routes/rooms.js  test/calc.test.js
+client/  src/pages/ (Home, Room)  src/components/ (Charges, Roster, Statement)  src/styles.css
+docs/screenshots/
+```
+</details>
 
-Then open http://localhost:5000. For hosting, set `MONGO_URI` and `PORT` as environment variables on your platform.
+<details>
+<summary><b>Design decisions</b></summary>
+
+- **The room code is the access control.** Random, 6 characters, no look-alike characters (`0/O`, `1/I`). This is the deliberate trade-off of having no login.
+- **Payments have their own endpoint.** Saving charges can never overwrite someone's Paid status.
+- **Autosave with a 600 ms debounce.** Out-of-order responses are discarded.
+- **Polling every 8 seconds, not websockets.** It pauses while you are editing, which keeps the stack minimal.
+- **Server-side sanitising.** Numbers are clamped, names are trimmed, days are capped at the month length, and rooms are limited to 20 people.
+</details>
 
 ---
 
-## Troubleshooting
+## Testing
 
-| Symptom | Likely cause and fix |
+`npm test` runs the calculator's unit tests (proration, rounding, equal and sub-meter electricity, empty-month edge case). No database is needed.
+
+<details>
+<summary><b>Manual test checklist</b></summary>
+
+Tick each item after running it against a real MongoDB.
+
+- [ ] Create a room; open its link in a second browser and see the same data
+- [ ] Edit charges; the statement updates and "All changes saved" appears
+- [ ] Change days stayed with both the number box and the slider
+- [ ] Sub-meter mode shows own units and the shared remainder
+- [ ] A current reading lower than the previous one shows a warning
+- [ ] Mark Paid with a UPI reference, refresh, and the state is kept
+- [ ] Mark Paid in one browser and it appears in the other within about 8 seconds
+- [ ] Add a new month and roommates, charges and readings carry over
+- [ ] Adding a month that already exists shows an error
+- [ ] An unknown room code shows a "couldn't open that room" page
+- [ ] Stopping the API while editing shows "Could not save" and *Retry*
+</details>
+
+**Bugs found and fixed:** [FILL IN: bugs you actually found while testing, and how you fixed them]
+
+---
+
+## Known limitations
+
+- **No authentication by design.** Anyone with a room link can edit that room.
+- **Polling, not real-time.** Changes from others appear within about 8 seconds.
+- **Last write wins** if two people edit charges at the same moment. Payment toggles are unaffected.
+- **Whole days only,** no half days.
+- **No deletion** of bills or rooms from the UI.
+- **Only the calculator has automated tests.** The rest is covered by the manual checklist.
+
+---
+
+## AI development experience (Code0)
+
+I used the Code0 VS Code extension during development. Each entry covers what I asked, how it helped, what I verified myself, and the outcome.
+
+> Replace every `[FILL IN]` with what you actually did. Keep each entry honest and specific. Three to five entries are expected.
+
+<details>
+<summary><b>1. [FILL IN: task title, e.g. "Understanding the split calculator"]</b></summary>
+
+- **Asked Code0:** [FILL IN]
+- **How it helped:** [FILL IN]
+- **Verified independently:** [FILL IN: e.g. worked the example by hand, ran the tests, read the diff]
+- **Outcome:** [FILL IN]
+</details>
+
+<details>
+<summary><b>2. [FILL IN: task title]</b></summary>
+
+- **Asked Code0:** [FILL IN]
+- **How it helped:** [FILL IN]
+- **Verified independently:** [FILL IN]
+- **Outcome:** [FILL IN]
+</details>
+
+<details>
+<summary><b>3. [FILL IN: task title]</b></summary>
+
+- **Asked Code0:** [FILL IN]
+- **How it helped:** [FILL IN]
+- **Verified independently:** [FILL IN]
+- **Outcome:** [FILL IN]
+</details>
+
+---
+
+<details>
+<summary><b>Troubleshooting</b></summary>
+
+| Symptom | Fix |
 | --- | --- |
-| `MongoDB connection failed` on startup | MongoDB isn't running, or `MONGO_URI` is wrong. For Atlas, make sure your IP is allowed under *Network Access* and the password is URL-encoded |
-| Page loads but creating a room fails | The API isn't running. Check the `api` output in the terminal, or open http://localhost:5000/api/health |
-| `EADDRINUSE: address already in use :::5000` | Another program is using port 5000. Change `PORT` in `server/.env` and the proxy target in `client/vite.config.js` |
-| `npm run dev` says `concurrently` not found | Run `npm run install:all` from the project root first |
-| "No room with that code" | Codes are not case-sensitive, but check for typos. Rooms live in the database you are connected to |
-| "Copy link" fails | Some browsers block clipboard access on plain `http` addresses other than `localhost`. Copy from the address bar instead |
-| Changes seem to disappear | Wait for "All changes saved" before closing the tab. If it shows "Could not save", press *Retry* |
+| `MongoDB connection failed` | MongoDB isn't running or `MONGO_URI` is wrong. For Atlas, allow your IP and URL-encode the password |
+| Creating a room fails | The API isn't running. Check http://localhost:5000/api/health |
+| `EADDRINUSE :5000` | Change `PORT` in `server/.env` and the proxy target in `client/vite.config.js` |
+| `concurrently` not found | Run `npm run install:all` from the project root |
+| "Copy link" fails | Clipboard needs HTTPS or localhost. Copy from the address bar instead |
+</details>
